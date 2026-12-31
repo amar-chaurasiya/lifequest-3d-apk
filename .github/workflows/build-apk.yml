@@ -1,0 +1,54 @@
+name: Build Release APK from Debug
+
+on:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Extract HTML & Setup Capacitor
+        run: |
+          mkdir -p temp_apk www
+          unzip app-debug.apk -d temp_apk
+          cp -r temp_apk/assets/* www/
+          npm install
+          npx cap init "LifeQuest 3D" "com.lifequest.app" --web-dir www
+          npx cap add android
+
+      - name: Set Version & SDK
+        run: |
+          sed -i 's/versionCode 1/versionCode 10001/g' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.0.1"/g' android/app/build.gradle
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 24/g' android/variables.gradle
+
+      - name: Sign Release APK
+        run: |
+          cd android
+          keytool -genkey -v -keystore release-key.keystore -alias mykey -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=LifeQuest, OU=Dev, O=MyCompany, L=Delhi, S=Delhi, C=IN"
+          ./gradlew assembleRelease
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner sign --ks release-key.keystore --ks-pass pass:android123 --key-pass pass:android123 --out app-release-clean.apk app-aligned.apk
+
+      - name: Upload Clean APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifequest-release-apk
+          path: android/app-release-clean.apk
+
