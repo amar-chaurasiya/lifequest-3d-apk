@@ -29,7 +29,7 @@ jobs:
           unzip app-debug.apk -d temp_apk
           cp -r temp_apk/assets/* www/
           npm install
-          npx cap init "LifeQuest 3D" "com.lifequest.app" --web-dir www
+          npx cap init "LifeQuest 3D" "com.amar.chaurasiya.lifequest" --web-dir www
           npx cap add android
 
       - name: Set Version & SDK
